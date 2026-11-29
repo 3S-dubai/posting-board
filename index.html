@@ -157,6 +157,9 @@ textarea.out { width: 100%; min-height: 300px; border: 1px solid var(--line); bo
 .apane .aplat { font-size: 12.5px; font-weight: 600; }
 .aitem .ctl { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .aitem .ctl input.link { flex: 1 1 200px; }
+/* day panel grouped rows reuse the needs-attention layout but stack in one column */
+.dayitem { grid-template-columns: 1fr; }
+.aitem.dayitem .achips, .aitem.dayitem .apanes, .aitem.dayitem .ctl, .aitem.dayitem .msgwrap, .aitem.dayitem .fine { grid-column: 1; }
 .view { display: grid; gap: 16px; }
 .tabs { align-items: center; flex-wrap: wrap; }
 .hidebar { display: flex; gap: 6px; margin-left: auto; padding: 4px 0; align-items: center; }
@@ -703,41 +706,56 @@ select.awsel option { color: var(--ink); font-weight: 400; }
     if (!items.length) { body.appendChild(el("div", { class: "empty" }, Object.keys(posts).length ? "Nothing planned for this day with the current filters." : "Loading posts...")); return; }
     var ids = items.map(function (p) { return p.updatedBy; }).filter(Boolean);
     var profs = (user && ids.length) ? await user.profiles(ids) : {};
+    function updatedLine(p) {
+      if (!p.updatedAt) return null;
+      var who = p.updatedBy && profs[p.updatedBy] ? displayName(profs[p.updatedBy].name) : "Someone";
+      return el("div", { class: "fine" }, who + ", " + new Date(p.updatedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }));
+    }
+    function dayControls(p) {
+      var ctl = el("div", { class: "ctl" });
+      ctl.appendChild(statusControl(p, "st-")); ctl.appendChild(linkControl(p, "ln-"));
+      if (editable()) { var eb = el("button", { type: "button", class: "editbtn", "aria-label": "Edit " + p.brand + " " + p.platform + " post" }, "Edit"); eb.addEventListener("click", function () { openEditor(p.id); }); ctl.appendChild(eb); }
+      return ctl;
+    }
     BRANDS.forEach(function (brand) {
-      var rows = items.filter(function (p) { return p.brand === brand; })
-        .sort(function (a, b) { return cmpPlat(a, b); });
-      if (!rows.length) return;
+      var brandItems = items.filter(function (p) { return p.brand === brand; });
+      if (!brandItems.length) return;
       var blk = el("div", { class: "brandblock" });
-      var h = el("h3", null, brand); h.style.setProperty("--b", bcol(brand));
-      blk.appendChild(h);
-      var wrap = el("div", { class: "tblwrap" }); var t = el("table", { class: "tbl" });
-      var thead = el("thead"); var hr = el("tr");
-      ["Platform", "Content", "Status", "Live link", "Updated"].forEach(function (x) { hr.appendChild(el("th", { scope: "col" }, x)); });
-      thead.appendChild(hr); t.appendChild(thead);
-      var tb = el("tbody");
-      rows.forEach(function (p) {
-        var tr = el("tr");
-        var c1 = el("td"); c1.appendChild(el("div", { class: "plat" }, p.platform)); c1.appendChild(el("div", { class: "type" }, p.type || ""));
-        tr.appendChild(c1);
-        var c2 = el("td", { class: "title" }); c2.appendChild(rich("div", null, p.title || ""));
-        if (p.message) c2.appendChild(messageBox(p));
-        tr.appendChild(c2);
-        var c3 = el("td"); c3.appendChild(statusControl(p, "st-")); tr.appendChild(c3);
-        var c4 = el("td"); c4.appendChild(linkControl(p, "ln-")); tr.appendChild(c4);
-        var c5 = el("td", { class: "fine" });
-        if (p.updatedAt) {
-          var who = p.updatedBy && profs[p.updatedBy] ? displayName(profs[p.updatedBy].name) : "Someone";
-          c5.textContent = who + ", " + new Date(p.updatedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-        } else c5.textContent = "-";
-        if (editable()) {
-          var eb = el("button", { type: "button", class: "editbtn", "aria-label": "Edit " + p.brand + " " + p.platform + " post" }, "Edit");
-          eb.addEventListener("click", function () { openEditor(p.id); });
-          c5.appendChild(el("br")); c5.appendChild(eb);
+      var h = el("h3", null, brand); h.style.setProperty("--b", bcol(brand)); blk.appendChild(h);
+      var groups = groupByContent(brandItems).sort(function (a, b) { return cmpPlat(a[0], b[0]); });
+      groups.forEach(function (r) {
+        var p = r[0];
+        var types = []; r.forEach(function (x) { var c = typeCat(x); if (types.indexOf(c) < 0) types.push(c); });
+        var it = el("div", { class: "aitem dayitem" });
+        var what = el("div", { class: "what" });
+        if (r.length === 1) what.appendChild(el("b", null, p.platform));
+        types.forEach(function (tt) { what.appendChild(el("span", { class: "atype" }, tt)); });
+        what.appendChild(rich("span", null, (r.length === 1 ? " · " : " ") + (p.title || p.message || "")));
+        it.appendChild(what);
+        if (r.length === 1) {
+          if (p.message) { var mb = messageBox(p); mb.className = "msgwrap"; it.appendChild(mb); }
+          it.appendChild(dayControls(p));
+          var u1 = updatedLine(p); if (u1) it.appendChild(u1);
+        } else {
+          var chips = el("div", { class: "achips" }), panes = el("div", { class: "apanes" });
+          r.forEach(function (x) {
+            var chip = el("button", { type: "button", class: "achip " + stc(effStatus(x)), "aria-expanded": String(!!openDayChip[x.id]), title: x.platform + ": " + effStatus(x) + ". Click to set status or add the link." }, x.platform);
+            var pane = el("div", { class: "apane" }); pane.hidden = !openDayChip[x.id];
+            pane.appendChild(el("div", { class: "aplat" }, x.platform + (types.length > 1 && x.type ? " · " + typeCat(x) : "")));
+            if (x.message) { var m = messageBox(x); m.className = "msgwrap"; pane.appendChild(m); }
+            pane.appendChild(dayControls(x));
+            var u2 = updatedLine(x); if (u2) pane.appendChild(u2);
+            chip.addEventListener("click", function () {
+              openDayChip[x.id] = !openDayChip[x.id]; pane.hidden = !openDayChip[x.id]; chip.setAttribute("aria-expanded", String(!!openDayChip[x.id]));
+              if (openDayChip[x.id]) { var li = pane.querySelector("input.link, textarea.link"); if (li) li.focus(); }
+            });
+            chips.appendChild(chip); panes.appendChild(pane);
+          });
+          it.appendChild(chips); it.appendChild(panes);
         }
-        tr.appendChild(c5);
-        tb.appendChild(tr);
+        blk.appendChild(it);
       });
-      t.appendChild(tb); wrap.appendChild(t); blk.appendChild(wrap); body.appendChild(blk);
+      body.appendChild(blk);
     });
   }
 
@@ -792,6 +810,7 @@ select.awsel option { color: var(--ink); font-weight: 400; }
     return box;
   }
   var openMsgs = {};
+  var openDayChip = {};
   function messageBox(p) {
     var wrap = el("div");
     var btn = el("button", { type: "button", class: "msgbtn", "aria-expanded": String(!!openMsgs[p.id]) }, openMsgs[p.id] ? "Hide message" : "Show message");
