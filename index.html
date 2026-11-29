@@ -152,6 +152,12 @@ textarea.out { width: 100%; min-height: 300px; border: 1px solid var(--line); bo
 .achip.st-Planned { background: var(--panel); color: var(--info); border-color: var(--info); }
 .achip.st-Ready { background: var(--infobg); color: var(--info); border-color: var(--info); }
 .achip.st-Planned[aria-expanded="true"], .achip.st-Ready[aria-expanded="true"] { background: var(--info); color: var(--panel); }
+/* colour each platform chip by its posting status */
+.achip.st-Posted { background: var(--okbg); color: var(--ok); border-color: var(--ok); }
+.achip.st-Posted[aria-expanded="true"] { background: var(--ok); color: var(--panel); }
+.achip.st-EditPending { background: var(--warnbg); color: var(--warn); border-color: var(--warn); }
+.achip.st-Skipped { background: var(--idlebg); color: var(--idle); border-color: var(--line); text-decoration: line-through; }
+.achip.st-Overdue { border-color: var(--bad); }
 .apane { border-left: 3px solid var(--line); padding-left: 10px; display: grid; gap: 6px; }
 .apane[hidden] { display: none; }
 .apane .aplat { font-size: 12.5px; font-weight: 600; }
