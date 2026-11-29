@@ -210,7 +210,8 @@ textarea.out { width: 100%; min-height: 300px; border: 1px solid var(--line); bo
 .ctbl tr.prow { cursor: pointer; }
 .ctbl tr.prow:hover td { background: var(--infobg); }
 .ctbl td.co { white-space: nowrap; font-weight: 600; color: var(--b); }
-.ctbl td.ln a { color: var(--accent); font-size: 12px; }
+.ctbl td.ln a { color: var(--accent); font-size: 12px; margin-right: 8px; white-space: nowrap; }
+.ctbl td.plat { white-space: normal; }
 .abrand { font-size: 12px; font-weight: 700; margin: 10px 0 0; display: flex; align-items: center; gap: 6px; }
 .abrand::before { content: ""; width: 4px; height: 14px; border-radius: 2px; background: var(--b); }
 textarea.link { resize: vertical; font: inherit; min-height: 80px; }
@@ -917,6 +918,27 @@ select.awsel option { color: var(--ink); font-weight: 400; }
     if (/countdown/i.test(t)) return "Countdown";
     return t || "Other";
   }
+  // one piece of content often runs on several platforms; group them so the calendar shows the content, not every platform row
+  var PSHORT = { Instagram: "IG", Facebook: "FB", LinkedIn: "LI", "LinkedIn (blog post)": "LI blog", TikTok: "TikTok", "YouTube Shorts": "YT", "Google Business Profile": "GBP", "WhatsApp Channel": "WA", Blog: "Blog" };
+  function platShort(p) { return PSHORT[p.platform] || p.platform; }
+  function groupByContent(items) {
+    var byKey = {}, groups = [];
+    items.forEach(function (p) {
+      var k = p.brand + "|" + p.date + "|" + (p.title || p.id);
+      if (!byKey[k]) { byKey[k] = []; groups.push(byKey[k]); }
+      byKey[k].push(p);
+    });
+    groups.forEach(function (r) { r.sort(cmpPlat); });
+    return groups;
+  }
+  function groupStatus(r) {
+    var es = r.map(realStatus);
+    if (es.every(function (s) { return s === "Posted"; })) return "Posted";
+    if (es.every(function (s) { return s === "Posted" || s === "Skipped"; })) return es.indexOf("Posted") >= 0 ? "Posted" : "Skipped";
+    var order = ["Overdue", "Edit pending", "Ready", "Planned"];
+    for (var i = 0; i < order.length; i++) if (es.indexOf(order[i]) >= 0) return order[i];
+    return es[0];
+  }
   function renderContentCal() {
     var chan = document.getElementById("chanSel").value;
     var base = list().filter(function (p) { return (state.brand === "all" || p.brand === state.brand) && (chan === "all" || p.platform === chan); });
@@ -932,7 +954,7 @@ select.awsel option { color: var(--ink); font-weight: 400; }
     ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].forEach(function (d) { g.appendChild(el("div", { class: "ccal-dow" }, d)); });
     var first = new Date(MONTH.y, MONTH.m, 1); var lead = (first.getDay() + 6) % 7;
     for (var i = 0; i < lead; i++) g.appendChild(el("div", { class: "ccal-day blank", "aria-hidden": "true" }));
-    var days = new Date(MONTH.y, MONTH.m + 1, 0).getDate(); var t = todayIso(); var count = 0, done = 0;
+    var days = new Date(MONTH.y, MONTH.m + 1, 0).getDate(); var t = todayIso(); var count = 0, done = 0, contentCount = 0;
     var trail = (7 - (lead + days) % 7) % 7;
     for (var d = 1; d <= days + trail; d++) {
       var ds = iso(new Date(MONTH.y, MONTH.m, d));
@@ -941,27 +963,32 @@ select.awsel option { color: var(--ink); font-weight: 400; }
       var open = el("button", { type: "button", title: "Open " + fmtLong(ds) + " on the posting board" }, d > days ? dayLabel(ds) : String(d));
       open.addEventListener("click", (function (x) { return function () { goBoard(x); }; })(ds));
       dn.appendChild(open);
-      var items = all.filter(function (p) { return p.date === ds; })
-        .sort(function (a, b) { return BRANDS.indexOf(a.brand) - BRANDS.indexOf(b.brand) || cmpPlat(a, b); });
+      var items = all.filter(function (p) { return p.date === ds; });
       if (items.length) dn.appendChild(el("span", null, items.filter(function (p) { return p.status === "Posted"; }).length + "/" + items.length));
       cell.appendChild(dn);
-      items.forEach(function (p) {
-        count++; if (p.status === "Posted") done++;
-        var es = realStatus(p);
-        var b = el("button", { type: "button", class: "citem", title: p.brand + " | " + p.platform + " | " + es + "\n" + (p.message || p.title || "") });
+      var groups = groupByContent(items).sort(function (a, b) { return BRANDS.indexOf(a[0].brand) - BRANDS.indexOf(b[0].brand) || cmpPlat(a[0], b[0]); });
+      contentCount += groups.length;
+      groups.forEach(function (r) {
+        var p = r[0];
+        count += r.length; done += r.filter(function (x) { return x.status === "Posted"; }).length;
+        var es = groupStatus(r);
+        var postedN = r.filter(function (x) { return realStatus(x) === "Posted"; }).length;
+        var ttlTitle = r.map(function (x) { return x.platform + ": " + realStatus(x); }).join("\n");
+        var b = el("button", { type: "button", class: "citem", title: p.brand + " · " + typeCat(p) + "\n" + ttlTitle + "\n" + (p.message || p.title || "") });
         b.style.setProperty("--st", STCOL[es] || "var(--idle)");
         b.style.setProperty("--b", bcol(p.brand));
         b.appendChild(el("span", { class: "cb" }, BSHORT[p.brand] || p.brand));
-        b.appendChild(el("span", { class: "ct" }, (chan === "all" ? p.platform + " · " : "") + (p.type || "") + " · " + es));
-        b.appendChild(rich("span", { class: "tt" }, p.title || ""));
-        b.addEventListener("click", function () { if (p.message) openMsgs[p.id] = true; goBoard(p.date); });
+        var ctTxt = typeCat(p) + (chan === "all" && r.length > 1 ? " · " + r.map(platShort).join(" · ") : chan === "all" ? " · " + p.platform : "") + (r.length > 1 ? " · " + postedN + "/" + r.length + " posted" : " · " + es);
+        b.appendChild(el("span", { class: "ct" }, ctTxt));
+        b.appendChild(rich("span", { class: "tt" }, p.title || p.message || ""));
+        b.addEventListener("click", (function (dd, pp) { return function () { if (pp.message) openMsgs[pp.id] = true; goBoard(dd); }; })(ds, p));
         cell.appendChild(b);
       });
       g.appendChild(cell);
     }
     renderContentTable(all, chan);
     document.getElementById("ccalMeta").textContent = Object.keys(posts).length
-      ? (chan === "all" ? "All channels" : chan) + (document.getElementById("typeSel").value !== "all" ? ", " + document.getElementById("typeSel").value : "") + (stWant !== "all" ? ", " + document.getElementById("stSel").selectedOptions[0].textContent.toLowerCase() : "") + ": " + count + " posts this month, " + done + " posted. Click a post to open it on the posting board."
+      ? (chan === "all" ? "All channels" : chan) + (document.getElementById("typeSel").value !== "all" ? ", " + document.getElementById("typeSel").value : "") + (stWant !== "all" ? ", " + document.getElementById("stSel").selectedOptions[0].textContent.toLowerCase() : "") + ": " + contentCount + (chan === "all" ? " content pieces (" + count + " posts across platforms)" : " posts") + " this month, " + done + " posted. Click a post to open it on the posting board."
       : "Loading posts...";
   }
   var dlReady = false;
@@ -1068,28 +1095,37 @@ select.awsel option { color: var(--ink); font-weight: 400; }
       .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : BRANDS.indexOf(a.brand) - BRANDS.indexOf(b.brand) || cmpPlat(a, b); });
     lastTableRows = rows; lastTableChan = chan;
     if (!rows.length) { var er = el("tr"); var ec = el("td", { colspan: "7", class: "empty" }, Object.keys(posts).length ? "No posts for this channel and brand." : "Loading posts..."); er.appendChild(ec); tb.appendChild(er); }
-    var lastDate = null;
-    rows.forEach(function (p) {
-      if (p.date !== lastDate) {
-        lastDate = p.date;
-        var dr = el("tr", { class: "dayrow" }); dr.appendChild(el("td", { colspan: "7" }, fmtLong(p.date))); tb.appendChild(dr);
-      }
-      var es = realStatus(p);
-      var tr = el("tr", { class: "prow", tabindex: "0", title: "Open on the posting board" });
-      tr.appendChild(el("td", { class: "fine" }, fmtShort(p.date)));
-      var co = el("td", { class: "co" }, p.brand); co.style.setProperty("--b", bcol(p.brand)); tr.appendChild(co);
-      tr.appendChild(el("td", { class: "plat" }, p.platform));
-      tr.appendChild(el("td", { class: "type" }, p.type || ""));
-      var st = el("td"); st.appendChild(el("span", { class: "pill " + stc(es) }, es)); tr.appendChild(st);
-      tr.appendChild(rich("td", { class: "title msgtext" }, p.message || p.title || ""));
-      var ln = el("td", { class: "ln" }); var u = safeUrl(p.link);
-      if (u) { var a = el("a", { href: u, target: "_blank", rel: "noopener noreferrer" }, "Open post"); a.addEventListener("click", function (e) { e.stopPropagation(); }); ln.appendChild(a); }
-      else ln.appendChild(el("span", { class: "fine" }, "-"));
-      tr.appendChild(ln);
-      var go = function () { if (p.message) openMsgs[p.id] = true; goBoard(p.date); };
-      tr.addEventListener("click", go);
-      tr.addEventListener("keydown", function (e) { if (e.key === "Enter") go(); });
-      tb.appendChild(tr);
+    // show one row per content piece (platforms grouped); the flat rows above still feed the CSV/PDF downloads
+    var byDay = {};
+    rows.forEach(function (p) { (byDay[p.date] = byDay[p.date] || []).push(p); });
+    Object.keys(byDay).sort().forEach(function (date) {
+      var dr = el("tr", { class: "dayrow" }); dr.appendChild(el("td", { colspan: "7" }, fmtLong(date))); tb.appendChild(dr);
+      var dayGroups = groupByContent(byDay[date]).sort(function (a, b) { return BRANDS.indexOf(a[0].brand) - BRANDS.indexOf(b[0].brand) || cmpPlat(a[0], b[0]); });
+      dayGroups.forEach(function (r) {
+        var p = r[0]; var es = groupStatus(r);
+        var postedN = r.filter(function (x) { return realStatus(x) === "Posted"; }).length;
+        var tr = el("tr", { class: "prow", tabindex: "0", title: "Open on the posting board" });
+        tr.appendChild(el("td", { class: "fine" }, fmtShort(p.date)));
+        var co = el("td", { class: "co" }, p.brand); co.style.setProperty("--b", bcol(p.brand)); tr.appendChild(co);
+        tr.appendChild(el("td", { class: "plat" }, r.map(platShort).join(", ")));
+        tr.appendChild(el("td", { class: "type" }, typeCat(p)));
+        var st = el("td"); st.appendChild(el("span", { class: "pill " + stc(es) }, es + (r.length > 1 ? " " + postedN + "/" + r.length : ""))); tr.appendChild(st);
+        tr.appendChild(rich("td", { class: "title msgtext" }, p.message || p.title || ""));
+        var ln = el("td", { class: "ln" });
+        var linked = r.filter(function (x) { return safeUrl(x.link); });
+        if (linked.length) {
+          linked.forEach(function (x, i) {
+            var a = el("a", { href: safeUrl(x.link), target: "_blank", rel: "noopener noreferrer", title: "Open on " + x.platform }, platShort(x));
+            a.addEventListener("click", function (e) { e.stopPropagation(); }); ln.appendChild(a);
+            if (i < linked.length - 1) ln.appendChild(document.createTextNode("  "));
+          });
+        } else ln.appendChild(el("span", { class: "fine" }, "-"));
+        tr.appendChild(ln);
+        var go = (function (dd, pp) { return function () { if (pp.message) openMsgs[pp.id] = true; goBoard(dd); }; })(p.date, p);
+        tr.addEventListener("click", go);
+        tr.addEventListener("keydown", function (e) { if (e.key === "Enter") go(); });
+        tb.appendChild(tr);
+      });
     });
     t.appendChild(tb);
   }
