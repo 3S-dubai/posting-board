@@ -319,6 +319,10 @@ select.awsel option { color: var(--ink); font-weight: 400; }
 .mbtn { width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 50%; background: var(--panel); color: var(--ink); font-size: 20px; line-height: 1; cursor: pointer; padding: 0; }
 .mbtn:hover, .mbtn:focus-visible { border-color: var(--accent); color: var(--accent); }
 .ccal-head .mnav { display: inline-flex; align-items: center; gap: 6px; }
+.bl-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px,100%), 1fr)); gap: 10px; }
+.bl-h { margin: 18px 0 8px; font-size: 15px; }
+.bl-pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--c); border: 1px solid var(--c); white-space: nowrap; }
+#viewLinks td a { color: var(--info); word-break: break-word; }
 </style>
 </head>
 <body>
@@ -349,6 +353,7 @@ select.awsel option { color: var(--ink); font-weight: 400; }
     <button type="button" role="tab" id="tabBoard" aria-controls="viewBoard" aria-selected="true">Posting board</button>
     <button type="button" role="tab" id="tabCal" aria-controls="viewCal" aria-selected="false">Content calendar</button>
     <button type="button" role="tab" id="tabAwards" aria-controls="viewAwards" aria-selected="false">Awards</button>
+    <button type="button" role="tab" id="tabLinks" aria-controls="viewLinks" aria-selected="false">Backlinks</button>
     <div class="hidebar" id="hideBar">
       <button type="button" class="hidebtn" id="hideSummary" aria-expanded="false" aria-controls="summaryBox">Summary</button>
       <button type="button" class="hidebtn" id="hideAttn" aria-expanded="false" aria-controls="attnBox">Needs attention</button>
@@ -399,6 +404,19 @@ select.awsel option { color: var(--ink); font-weight: 400; }
       <button type="submit" class="btn primary">Add award</button>
       <span class="fine" id="awErr"></span>
     </form>
+  </section>
+
+  <section class="panel" id="viewLinks" role="tabpanel" aria-labelledby="tabLinks" hidden>
+    <h2 style="margin-top:0">Backlinks and listings</h2>
+    <p class="fine" style="margin:0 0 10px">Places on the web that point to our websites: links between the group websites, map listings, directories and profiles. What we added, what was already there, and what is next.</p>
+    <div class="bl-tiles" id="blTiles"></div>
+    <div class="controls" style="margin:10px 0">
+      <label class="fine" for="blCo">Company</label>
+      <select class="f" id="blCo"><option value="all">All companies</option></select>
+      <label class="fine" for="blType">Type</label>
+      <select class="f" id="blType"><option value="all">All types</option></select>
+    </div>
+    <div id="blBody"></div>
   </section>
 
   <div id="viewBoard" role="tabpanel" aria-labelledby="tabBoard" class="view">
@@ -524,6 +542,7 @@ select.awsel option { color: var(--ink); font-weight: 400; }
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="backend.js"></script>
+<script src="backlinks.js"></script>
 <script>
 (function () {
   var PLATFORMS = ["WhatsApp Channel", "Instagram", "Facebook", "LinkedIn", "TikTok", "YouTube Shorts", "Google Business Profile", "Blog", "LinkedIn (blog post)"];
@@ -1155,21 +1174,77 @@ select.awsel option { color: var(--ink); font-weight: 400; }
     t.appendChild(tb);
   }
   function showTab(name) {
-    var cal = name === "calendar", aw = name === "awards", board = !cal && !aw;
+    var cal = name === "calendar", aw = name === "awards", bl = name === "links", board = !cal && !aw && !bl;
     document.getElementById("viewCal").hidden = !cal;
     document.getElementById("viewAwards").hidden = !aw;
+    document.getElementById("viewLinks").hidden = !bl;
+    document.getElementById("tabLinks").setAttribute("aria-selected", String(bl));
     document.getElementById("viewBoard").hidden = !board;
     document.getElementById("tabCal").setAttribute("aria-selected", String(cal));
     document.getElementById("tabAwards").setAttribute("aria-selected", String(aw));
     document.getElementById("tabBoard").setAttribute("aria-selected", String(board));
     document.getElementById("platFilter").style.visibility = board ? "" : "hidden";
     document.getElementById("hideBar").hidden = !board;
-    var h = cal ? "calendar" : aw ? "awards" : "board";
+    var h = cal ? "calendar" : aw ? "awards" : bl ? "backlinks" : "board";
     try { if (location.hash !== "#" + h) history.replaceState(null, "", "#" + h); } catch (e) {}
     if (cal) renderContentCal();
     if (aw) renderAwards();
+    if (bl) renderLinks();
   }
-  function tabFromHash() { return location.hash === "#calendar" ? "calendar" : location.hash === "#awards" ? "awards" : "board"; }
+  function tabFromHash() { return location.hash === "#calendar" ? "calendar" : location.hash === "#awards" ? "awards" : location.hash === "#backlinks" ? "links" : "board"; }
+
+  /* ---------- backlinks and listings (static list in backlinks.js) ---------- */
+  var BL_SEC = [["added", "Added or updated by us"], ["existing", "Already there before"], ["planned", "Next to do"]];
+  var BL_COL = { "Live": "var(--ok)", "Updated": "var(--ok)", "In review": "var(--info)", "Planned": "var(--idle)" };
+  var blInit = false;
+  function blCell(text, url) {
+    var td = el("td");
+    if (url) { var a = el("a", { href: url, target: "_blank", rel: "noopener" }, text); td.appendChild(a); } else td.textContent = text || "";
+    return td;
+  }
+  function renderLinks() {
+    var all = window.BACKLINKS || [];
+    var coSel = document.getElementById("blCo"), tySel = document.getElementById("blType");
+    if (!blInit) {
+      blInit = true;
+      var cos = [], tys = [];
+      all.forEach(function (r) { if (cos.indexOf(r.co) < 0) cos.push(r.co); if (tys.indexOf(r.type) < 0) tys.push(r.type); });
+      cos.forEach(function (c) { coSel.appendChild(el("option", { value: c }, c)); });
+      tys.forEach(function (c) { tySel.appendChild(el("option", { value: c }, c)); });
+      coSel.addEventListener("change", renderLinks); tySel.addEventListener("change", renderLinks);
+    }
+    var co = coSel.value, ty = tySel.value;
+    var rows = all.filter(function (r) { return (co === "all" || r.co === co) && (ty === "all" || r.type === ty); });
+    var tiles = document.getElementById("blTiles"); tiles.textContent = "";
+    BL_SEC.forEach(function (s) {
+      var n = rows.filter(function (r) { return r.sec === s[0]; }).length;
+      var t = el("div", { class: "tile" }); t.appendChild(el("div", { class: "k" }, s[1])); t.appendChild(el("div", { class: "v" }, String(n))); tiles.appendChild(t);
+    });
+    var body = document.getElementById("blBody"); body.textContent = "";
+    BL_SEC.forEach(function (s) {
+      var list = rows.filter(function (r) { return r.sec === s[0]; });
+      if (!list.length) return;
+      body.appendChild(el("h3", { class: "bl-h" }, s[1] + " (" + list.length + ")"));
+      var wrap = el("div", { class: "tblwrap" }), t = el("table", { class: "tbl" });
+      var hr = el("tr"), cols = s[0] === "added" ? ["Date", "Company", "Where", "Links to", "Type", "Status", "Note"] : ["Company", "Where", "Links to", "Type", "Status", "Note"];
+      cols.forEach(function (x) { hr.appendChild(el("th", { scope: "col" }, x)); });
+      var th = el("thead"); th.appendChild(hr); t.appendChild(th);
+      var tb = el("tbody");
+      list.forEach(function (r) {
+        var tr = el("tr");
+        if (s[0] === "added") tr.appendChild(el("td", { class: "fine" }, r.date ? fmtShort(r.date) : ""));
+        tr.appendChild(el("td", { class: "plat" }, r.co));
+        tr.appendChild(blCell(r.from, r.fromUrl));
+        tr.appendChild(blCell(r.to, r.toUrl));
+        tr.appendChild(el("td", { class: "fine" }, r.type));
+        var st = el("td"), pill = el("span", { class: "bl-pill" }, r.status); pill.style.setProperty("--c", BL_COL[r.status] || "var(--idle)"); st.appendChild(pill); tr.appendChild(st);
+        tr.appendChild(el("td", { class: "fine" }, r.note || ""));
+        tb.appendChild(tr);
+      });
+      t.appendChild(tb); wrap.appendChild(t); body.appendChild(wrap);
+    });
+    if (!rows.length) body.appendChild(el("p", { class: "fine" }, "Nothing for this filter."));
+  }
 
   /* ---------- awards follow-up (stored as kind:"award" rows; they have no date/platform, so the board ignores them) ---------- */
   var AW_STATUS = ["To decide", "Preparing", "Submitted", "Shortlisted", "Won", "Not selected", "Not entering"];
@@ -1463,6 +1538,7 @@ select.awsel option { color: var(--ink); font-weight: 400; }
   document.getElementById("tabBoard").addEventListener("click", function () { showTab("board"); });
   document.getElementById("tabCal").addEventListener("click", function () { showTab("calendar"); });
   document.getElementById("tabAwards").addEventListener("click", function () { showTab("awards"); });
+  document.getElementById("tabLinks").addEventListener("click", function () { showTab("links"); });
   window.addEventListener("hashchange", function () { showTab(tabFromHash()); });
   document.getElementById("awForm").addEventListener("submit", async function (ev) {
     ev.preventDefault();
