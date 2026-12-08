@@ -87,8 +87,13 @@ window.BACKLINKS = [
   { sec: "existing", co: "3S Group", type: "Profile", status: "Live",
     from: "CorporateConnections: Shresht Sharma member profile", fromUrl: "https://corporateconnections.ae/member/shresth-sharma/", to: "Member profile", toUrl: "", note: "Experience Chair, Chapter 1" },
 
+  { sec: "added", co: "BizCity Group", type: "Map listing", status: "In review",
+    from: "Yango Maps: Biz City (claim existing listing)", fromUrl: "https://maps.yango.com/en-ae/org/136401900791/", to: "Map listing", toUrl: "", note: "Claimed 8 Dec; phone added, waiting for Yango, then call check. Address still says Al Durrah Tower, to fix" },
+  { sec: "added", co: "BizCity Group", type: "Map listing", status: "In review",
+    from: "Yango Maps: Biz Elite (new listing)", fromUrl: "", to: "bizcitygroup.com/bizelite/", toUrl: "https://bizcitygroup.com/bizelite/", note: "Created 8 Dec at Sheikh Rashid Tower; owner call check pending" },
+
   /* ---------- Next to do ---------- */
-  { sec: "planned", co: "BizCity Group", type: "Directory", status: "Planned", from: "HiDubai and Search UAE: claim the existing BizCity listings", fromUrl: "https://www.hidubai.com/", to: "bizcitygroup.com", toUrl: "", note: "" },
+  { sec: "planned", co: "BizCity Group", type: "Directory", status: "Planned", from: "Search UAE: claim the existing BizCity listing", fromUrl: "", to: "bizcitygroup.com", toUrl: "", note: "HiDubai closed (now redirects to Invest in Dubai), dropped 8 Dec" },
   { sec: "planned", co: "3S Group", type: "Directory", status: "Planned", from: "Correct the DCCIInfo and AmpWord 3S Group entries", fromUrl: "https://dcciinfo.com/co/3s-group-dubai/430636", to: "3sgroupme.com", toUrl: "", note: "" },
   { sec: "planned", co: "BizCity Group", type: "Directory", status: "Planned", from: "Coworker and CoworkingFinder.ae (coworking directories)", fromUrl: "https://www.coworker.com/", to: "bizcitygroup.com", toUrl: "", note: "Free basic listings" },
   { sec: "planned", co: "All brands", type: "Directory", status: "Planned", from: "Kompass, 2GIS and Brownbook", fromUrl: "", to: "All 3 websites", toUrl: "", note: "Free basic listings" }
