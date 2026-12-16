@@ -27,6 +27,7 @@
   --bad: #b3261e; --badbg: #fbe4e2; --late2: #e8590c;
   --info: #1f5fa8; --infobg: #e3eefb;
   --idle: #6b7785; --idlebg: #eef1f4;
+  --shoot: #6a3fb5; --shootbg: #efe8fb;
   --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
   --font-num: "IBM Plex Mono", ui-monospace, monospace;
   color-scheme: light;
@@ -37,7 +38,7 @@
     --accent: #8fb6dc; --brand3s: #8fb6dc; --brandbc: #d2a86b; --brandgr: #b3a5e0; --brandhr: #7fcfbd; --brandqm: #ef8fbf;
     --ok: #6fd19b; --okbg: #17352a; --warn: #f0c060; --warnbg: #3a2e12;
     --bad: #ff8a80; --badbg: #3d1c1a; --info: #8cbcf5; --infobg: #172c45; --late2: #ffa94d;
-    --idle: #a3afbb; --idlebg: #222c36; color-scheme: dark;
+    --idle: #a3afbb; --idlebg: #222c36; --shoot: #c3a8f5; --shootbg: #2c2240; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
@@ -45,7 +46,7 @@
   --accent: #8fb6dc; --brand3s: #8fb6dc; --brandbc: #d2a86b; --brandgr: #b3a5e0; --brandhr: #7fcfbd; --brandqm: #ef8fbf;
   --ok: #6fd19b; --okbg: #17352a; --warn: #f0c060; --warnbg: #3a2e12;
   --bad: #ff8a80; --badbg: #3d1c1a; --info: #8cbcf5; --infobg: #172c45; --late2: #ffa94d;
-  --idle: #a3afbb; --idlebg: #222c36; color-scheme: dark;
+  --idle: #a3afbb; --idlebg: #222c36; --shoot: #c3a8f5; --shootbg: #2c2240; color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
@@ -114,6 +115,7 @@ img.flag { height: 0.95em; width: auto; vertical-align: -0.12em; border-radius: 
 .st-Skipped { background: var(--idlebg); color: var(--idle); text-decoration: line-through; }
 .st-Overdue { background: var(--badbg); color: var(--bad); }
 .st-EditPending { background: var(--warnbg); color: var(--warn); }
+.st-ShootCompleted { background: var(--shootbg); color: var(--shoot); }
 select.status { border: 1px solid var(--line); border-radius: 999px; padding: 3px 8px; font-size: 12px; font-weight: 600; background: var(--panel); }
 input.link { width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; background: var(--panel); }
 a.open { color: var(--accent); font-size: 12px; white-space: nowrap; }
@@ -156,6 +158,7 @@ textarea.out { width: 100%; min-height: 300px; border: 1px solid var(--line); bo
 .achip.st-Posted { background: var(--okbg); color: var(--ok); border-color: var(--ok); }
 .achip.st-Posted[aria-expanded="true"] { background: var(--ok); color: var(--panel); }
 .achip.st-EditPending { background: var(--warnbg); color: var(--warn); border-color: var(--warn); }
+.achip.st-ShootCompleted { background: var(--shootbg); color: var(--shoot); border-color: var(--shoot); }
 .achip.st-Skipped { background: var(--idlebg); color: var(--idle); border-color: var(--line); text-decoration: line-through; }
 .achip.st-Overdue { border-color: var(--bad); }
 .apane { border-left: 3px solid var(--line); padding-left: 10px; display: grid; gap: 6px; }
@@ -370,7 +373,7 @@ select.awsel option { color: var(--ink); font-weight: 400; }
         <label class="fine" for="typeSel">Type</label>
         <select class="f" id="typeSel"><option value="all">All types</option></select>
         <label class="fine" for="stSel">Status</label>
-        <select class="f" id="stSel"><option value="all">All statuses</option><option value="Planned">Planned</option><option value="Ready">Ready</option><option value="Overdue">Overdue</option><option value="Edit pending">Edit pending (reels)</option><option value="Posted">Posted</option><option value="Skipped">Skipped</option><option value="open">Not posted yet (planned, edit pending, ready, overdue)</option></select>
+        <select class="f" id="stSel"><option value="all">All statuses</option><option value="Planned">Planned</option><option value="Ready">Ready</option><option value="Overdue">Overdue</option><option value="Shoot completed">Shoot completed (reels)</option><option value="Edit pending">Edit pending (reels)</option><option value="Posted">Posted</option><option value="Skipped">Skipped</option><option value="open">Not posted yet (planned, shoot completed, edit pending, ready, overdue)</option></select>
         <div class="seg" role="group" aria-label="Layout">
           <button type="button" id="layCal" aria-pressed="true">Calendar</button>
           <button type="button" id="layTbl" aria-pressed="false">Table</button>
@@ -547,7 +550,7 @@ select.awsel option { color: var(--ink); font-weight: 400; }
 (function () {
   var PLATFORMS = ["WhatsApp Channel", "Instagram", "Facebook", "LinkedIn", "TikTok", "YouTube Shorts", "Google Business Profile", "Blog", "LinkedIn (blog post)"];
   var STATUSES = ["Planned", "Ready", "Posted", "Skipped"];
-  var REEL_STATUSES = ["Planned", "Edit pending", "Ready", "Posted", "Skipped"];
+  var REEL_STATUSES = ["Planned", "Shoot completed", "Edit pending", "Ready", "Posted", "Skipped"];
   function stc(s) { return "st-" + String(s).replace(/\s+(\w)/g, function (m, c) { return c.toUpperCase(); }); }
   var BRANDS = ["3S Business", "BizCity Group", "3S Group", "3S HR Consulting", "Quirk Media"];
   // 3S Group: only its blogs show for now (12 Nov 2026); its social posts are kept in Supabase but hidden
@@ -790,7 +793,7 @@ select.awsel option { color: var(--ink); font-weight: 400; }
     var box = el("div"); var es = effStatus(p);
     if (editable()) {
       var sel = el("select", { class: "status " + stc(es), id: prefix + p.id, "aria-label": "Status for " + p.brand + " " + p.platform });
-      (typeCat(p) === "Reel / Video" || p.status === "Edit pending" ? REEL_STATUSES : STATUSES).forEach(function (s) { var o = el("option", { value: s }, s); if ((p.status || "Planned") === s) o.selected = true; sel.appendChild(o); });
+      (typeCat(p) === "Reel / Video" || p.status === "Edit pending" || p.status === "Shoot completed" ? REEL_STATUSES : STATUSES).forEach(function (s) { var o = el("option", { value: s }, s); if ((p.status || "Planned") === s) o.selected = true; sel.appendChild(o); });
       sel.addEventListener("change", function () {
         if (sel.value === "Posted" && !safeUrl((posts[p.id] || {}).link)) {
           sel.value = (posts[p.id] || {}).status || "Planned";
@@ -940,7 +943,7 @@ select.awsel option { color: var(--ink); font-weight: 400; }
   }
 
   /* ---------- content calendar tab ---------- */
-  var STCOL = { Posted: "var(--ok)", Ready: "var(--info)", Planned: "var(--idle)", Overdue: "var(--bad)", Skipped: "var(--line)", "Edit pending": "var(--warn)" };
+  var STCOL = { Posted: "var(--ok)", Ready: "var(--info)", Planned: "var(--idle)", Overdue: "var(--bad)", Skipped: "var(--line)", "Edit pending": "var(--warn)", "Shoot completed": "var(--shoot)" };
   // one label per kind of content, so "Carousel (5 slides)" and "Carousel" sort together
   var TYPE_ORDER = ["Poster", "Carousel", "Reel / Video", "GBP update", "Blog article", "LinkedIn blog post", "Blog share", "Social share", "Ask 3S", "Workspace Tip", "Poll", "Checklist", "Inside BizCity", "Countdown", "Special day"];
   function typeCat(p) {
@@ -979,7 +982,7 @@ select.awsel option { color: var(--ink); font-weight: 400; }
     var es = r.map(realStatus);
     if (es.every(function (s) { return s === "Posted"; })) return "Posted";
     if (es.every(function (s) { return s === "Posted" || s === "Skipped"; })) return es.indexOf("Posted") >= 0 ? "Posted" : "Skipped";
-    var order = ["Overdue", "Edit pending", "Ready", "Planned"];
+    var order = ["Overdue", "Edit pending", "Shoot completed", "Ready", "Planned"];
     for (var i = 0; i < order.length; i++) if (es.indexOf(order[i]) >= 0) return order[i];
     return es[0];
   }
@@ -1092,7 +1095,7 @@ select.awsel option { color: var(--ink); font-weight: 400; }
       // the status version leaves out anything marked Skipped
       if (withStatus) rows = rows.filter(function (p) { return realStatus(p) !== "Skipped"; });
       var title = (chan === "all" ? "Content" : chan) + " contents" + (withStatus ? " with status" : "") + ", " + monthLabel();
-      var SRGB = { Posted: [30, 130, 76], Ready: [37, 99, 175], Planned: [93, 107, 121], Overdue: [192, 57, 43], "Edit pending": [176, 120, 20] };
+      var SRGB = { Posted: [30, 130, 76], Ready: [37, 99, 175], Planned: [93, 107, 121], Overdue: [192, 57, 43], "Edit pending": [176, 120, 20], "Shoot completed": [106, 63, 181] };
       var brands = BRANDS.filter(function (b) { return state.brand === "all" || state.brand === b; });
       var first = true;
       brands.forEach(function (b) {
