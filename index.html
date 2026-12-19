@@ -1528,7 +1528,7 @@ select.awsel option { color: var(--ink); font-weight: 400; }
 
   var cs = document.getElementById("chanSel");
   cs.appendChild(el("option", { value: "all" }, "All channels"));
-  PLATFORMS.forEach(function (p) { var o = el("option", { value: p }, p); if (p === "WhatsApp Channel") o.selected = true; cs.appendChild(o); });
+  PLATFORMS.forEach(function (p) { cs.appendChild(el("option", { value: p }, p)); });
   cs.addEventListener("change", renderContentCal);
   document.getElementById("typeSel").addEventListener("change", renderContentCal);
   document.getElementById("stSel").addEventListener("change", renderContentCal);
